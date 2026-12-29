@@ -19,23 +19,6 @@
 
 ---
 
-## Security & Anti-Hijacking Architecture / 安全与防劫持设计
-
-Because this is a pure static site with no backend and no owner API keys:
-
-1. **Zero Server-Side Secrets / Zero Billable Backend:** Attackers cannot drain an owner API quota or dump a server database — there is no backend server.
-2. **Zero External CDNs:** Every script, stylesheet, and icon is bundled same-origin, eliminating third-party CDN hijacking.
-3. **Hardened HTTP Security Headers (`public/_headers`):**
-   - `Strict-Transport-Security: max-age=31536000; includeSubDomains; preload`
-   - Strict `Content-Security-Policy` (`script-src 'self'`, `style-src 'self'`, `object-src 'none'`, `base-uri 'none'`, `frame-ancestors 'none'`, `upgrade-insecure-requests`) — **zero inline scripts, zero inline styles**.
-   - `X-Frame-Options: DENY` to block clickjacking / iframe phishing wrappers.
-   - `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`, `Cross-Origin-Opener-Policy: same-origin`, `Cross-Origin-Resource-Policy: same-origin`.
-   - `Permissions-Policy` disabling unused camera, microphone, geolocation, payment, and USB APIs.
-4. **HTTPS-Only Remote BYOK Endpoints:** Remote custom API URLs are strictly validated to require `https://` (only `localhost` / `127.0.0.1` is permitted over `http://` for local Ollama), preventing cleartext API key leakage.
-5. **No `innerHTML` / Safe Text Rendering:** AI responses are parsed strictly as JSON strings and rendered as text only.
-
----
-
 ## Local Development / 本地开发
 
 ```bash
