@@ -10,8 +10,8 @@
 
 ## Features / 核心特性
 
-- **Freely Editable Cards — Far Beyond Ordinary Vocab Apps:** Both the English front and Chinese/meaning back of every card can be edited completely freely — slang, idioms, full phrases, personal memory hooks, or even emojis (`kksk` → `喜欢这段😍`). You are never locked into rigid textbook definitions.  
-  **卡片中英文完全自由编辑，可自定义程度远超普通背词软件：** 每张卡片的正面英文与背面释义都可以随心改写——无论是完整短语、网络热词、个人记忆梗，还是加上表情符号（如 `kksk` → `喜欢这段😍`）都没限制，彻底摆脱传统背词软件死板固定词条的束缚。
+- **Freely Editable Cards — Far Beyond Ordinary Vocab Apps:** Both the English front and Chinese/meaning back of every card can be edited completely freely.  
+  **卡片中英文完全自由编辑，可自定义程度远超普通背词软件：** 每张卡片的正面英文与背面释义都可以随心改写。
 
   ![Freely editable card example](docs/custom-card-edit.png)
 - **Zero Backend, Zero Account, Local-First:** All decks, study progress, and optional API keys stay strictly inside your browser (`IndexedDB` / `localStorage` or session-only `sessionStorage`). Compatible with JSON backups exported from WordFlow (`词间-词库与进度.json`).  
