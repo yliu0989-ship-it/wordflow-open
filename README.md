@@ -10,12 +10,18 @@
 
 ## Features / 核心特性
 
-- **Zero Backend, Zero Account, Local-First:** All decks, study progress, and optional API keys stay strictly inside your browser (`IndexedDB` / `localStorage` or session-only `sessionStorage`). Compatible with JSON backups exported from WordFlow (`词间-词库与进度.json`).
-- **Installable PWA (Safari & Chrome):** Works offline on iOS Safari (*Share → Add to Home Screen*), Android Chrome (*Install App*), and Desktop browsers.
-- **Try Immediately Without Any API Key:** Ships with a built-in demo deck, full manual/CSV/TSV deck editor, local browser speech pronunciation, and optional zero-key English dictionary lookup (`dictionaryapi.dev`).
-- **Bring Your Own AI Key (BYOK):** Built-in presets for **OpenAI, DeepSeek, Google Gemini, OpenRouter, Groq, SiliconFlow, Local Ollama**, and any HTTPS OpenAI-compatible `/v1` endpoint. Direct browser-to-provider requests with **no auto-retries** on billable calls.
-- **Calm Editorial UI + Adaptive Dark Mode:** Warm sage-green light & dark themes following system preference with a 3-state theme override in Settings.
-- **Keyboard & Gamepad Support:** Study with `←` / `→` / `Space`, standard USB/Bluetooth controllers (`L2` unknown, `R2` known + haptic rumble, `A/×` speak), and PS5 DualSense WebHID.
+- **Zero Backend, Zero Account, Local-First:** All decks, study progress, and optional API keys stay strictly inside your browser (`IndexedDB` / `localStorage` or session-only `sessionStorage`). Compatible with JSON backups exported from WordFlow (`词间-词库与进度.json`).  
+  **零后端、免登录、本地优先：** 所有词组、学习进度与可选的 API Key 仅保存在当前浏览器本地（`IndexedDB` / `localStorage`，或仅本次会话有效的 `sessionStorage`），并兼容原版词间导出的 JSON 备份（`词间-词库与进度.json`）。
+- **Installable PWA (Safari & Chrome):** Works offline on iOS Safari (*Share → Add to Home Screen*), Android Chrome (*Install App*), and Desktop browsers.  
+  **可安装 PWA（支持 Safari 与 Chrome）：** 支持 iOS Safari（*分享 → 添加到主屏幕*）、Android Chrome（*安装应用*）及桌面浏览器安装，断网也可离线背词。
+- **Try Immediately Without Any API Key:** Ships with a built-in demo deck, full manual/CSV/TSV deck editor, local browser speech pronunciation, and optional zero-key English dictionary lookup (`dictionaryapi.dev`).  
+  **无需 API Key 即可上手：** 内置体验词组、完整的手动/CSV/TSV 词表编辑、本机浏览器英语朗读，以及可选的免 Key 免费英英词典查词（`dictionaryapi.dev`）。
+- **Bring Your Own AI Key (BYOK):** Built-in presets for **OpenAI, DeepSeek, Google Gemini, OpenRouter, Groq, SiliconFlow, Local Ollama**, and any HTTPS OpenAI-compatible `/v1` endpoint. Direct browser-to-provider requests with **no auto-retries** on billable calls.  
+  **自带 AI API Key（BYOK）：** 内置 **OpenAI、DeepSeek、Google Gemini、OpenRouter、Groq、硅基流动、本机 Ollama** 预设，也支持任意 HTTPS OpenAI 兼容 `/v1` 接口；浏览器直连服务商，计费请求**绝不自动重试**。
+- **Calm Editorial UI + Adaptive Dark Mode:** Warm sage-green light & dark themes following system preference with a 3-state theme override in Settings.  
+  **柔和纸感界面 + 自适应深色模式：** 豆沙绿浅色与深色双主题，默认跟随系统，并可在设置中自由切换「跟随系统 / 浅色 / 深色」。
+- **Keyboard & Gamepad Support:** Study with `←` / `→` / `Space`, standard USB/Bluetooth controllers (`L2` unknown, `R2` known + haptic rumble, `A/×` speak), and PS5 DualSense WebHID.  
+  **支持键盘与游戏手柄背词：** 支持电脑快捷键 `←` / `→` / `空格`，以及标准 USB/蓝牙手柄（`L2` 不认识、`R2` 认识并震动、`A/×` 发音）和 PS5 DualSense WebHID 直连震动。
 
 ---
 
