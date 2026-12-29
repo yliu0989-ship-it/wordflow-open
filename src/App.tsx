@@ -738,12 +738,8 @@ export default function App() {
         </main>
       ) : view === 'library' ? (
         <main className="library">
-          <div className="eyebrow">A LITTLE EVERY DAY · LOCAL-FIRST PWA</div>
           <div className="title-row">
-            <div>
-              <h1>给记忆，一点时间。</h1>
-              <p className="sub">认识的轻轻放下，不熟悉的再见一面。词库与密钥仅存在你的设备，离线可用。</p>
-            </div>
+            <p className="sub">词库与密钥仅存在你的设备，离线可用。</p>
             <button type="button" className="primary" onClick={openImport}>
               <Plus size={19} />
               新建词组
