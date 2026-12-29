@@ -1,1 +1,0 @@
-{"root":["./src/App.tsx","./src/main.tsx","./src/vite-env.d.ts","./src/components/GamepadPanel.tsx","./src/components/SettingsDialog.tsx","./src/hooks/useColorScheme.ts","./src/hooks/useStudyGamepad.ts","./src/lib/byok.ts","./src/lib/dualsense-hid.ts","./src/lib/gamepad.ts","./src/lib/offline.ts","./src/lib/study.ts"],"version":"5.9.3"}
