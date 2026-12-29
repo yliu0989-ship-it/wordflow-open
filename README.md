@@ -18,6 +18,10 @@
   **零后端、免登录、本地优先：** 所有词组、学习进度与可选的 API Key 仅保存在当前浏览器本地（`IndexedDB` / `localStorage`，或仅本次会话有效的 `sessionStorage`），并兼容原版词间导出的 JSON 备份（`词间-词库与进度.json`）。
 - **Installable PWA (Safari & Chrome):** Works offline on iOS Safari (*Share → Add to Home Screen*), Android Chrome (*Install App*), and Desktop browsers.  
   **可安装 PWA（支持 Safari 与 Chrome）：** 支持 iOS Safari（*分享 → 添加到主屏幕*）、Android Chrome（*安装应用*）及桌面浏览器安装，断网也可离线背词。
+- **Recommended: Generate & Import TXT / CSV Decks with Any AI Chat (Zero API Cost):** Click **Import TXT / CSV** to load decks generated directly by free AI chat apps like **ChatGPT, Gemini, Doubao, or DeepSeek** — with both English phrases and Chinese meanings included in the right format. This saves API costs completely and is our recommended workflow, since conversational AI produces far more flexible, personalized definitions than rigid API outputs.  
+  **推荐玩法：直接让豆包（糖包）/ DeepSeek（大肥鱼）/ ChatGPT / Gemini 等 AI 生成词书导入（省掉 API 钱）：** 点击右上角 **导入 TXT / CSV**，可以直接导入让各类 AI 对话工具按格式生成好的词书，中文释义也能一并生成——既能直接省下 API 费用，也是最推荐的使用方式，因为直接调 API 生成的释义往往比较死板，而用对话式 AI 可以按你的语境和偏好灵活定制。
+
+  ![Import TXT or CSV deck button highlighted](docs/import-txt-csv.png)
 - **Try Immediately Without Any API Key:** Ships with a built-in demo deck, full manual/CSV/TSV deck editor, local browser speech pronunciation, and optional zero-key English dictionary lookup (`dictionaryapi.dev`).  
   **无需 API Key 即可上手：** 内置体验词组、完整的手动/CSV/TSV 词表编辑、本机浏览器英语朗读，以及可选的免 Key 免费英英词典查词（`dictionaryapi.dev`）。
 - **Bring Your Own AI Key (BYOK):** Built-in presets for **OpenAI, DeepSeek, Google Gemini, OpenRouter, Groq, SiliconFlow, Local Ollama**, and any HTTPS OpenAI-compatible `/v1` endpoint. Direct browser-to-provider requests with **no auto-retries** on billable calls.  
