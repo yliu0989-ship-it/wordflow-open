@@ -22,6 +22,10 @@
   **推荐玩法：直接让豆包（糖包）/ DeepSeek（大肥鱼）/ ChatGPT / Gemini 等 AI 生成词书导入（省掉 API 钱）：** 点击右上角 **导入 TXT / CSV**，可以直接导入让各类 AI 对话工具按格式生成好的词书，中文释义也能一并生成——既能直接省下 API 费用，也是最推荐的使用方式，因为直接调 API 生成的释义往往比较死板，而用对话式 AI 可以按你的语境和偏好灵活定制。
 
   ![Import TXT or CSV deck button highlighted](docs/import-txt-csv.png)
+- **Opt-In Auto-Pronounce for Shadowing (Off by Default):** Check **Auto-Pronounce** in the top-right corner during study to automatically hear each card and read along aloud. It is intentionally off by default so your device never unexpectedly speaks out loud in quiet or public places.  
+  **可选自动发音跟读（默认关闭防社死）：** 背词时可以勾选右上角的 **自动发音**，翻到新卡片自动朗读、方便直接跟读记忆；默认不自动开启，防止在图书馆、办公室或公共场合突然外放社死。
+
+  ![Auto-pronounce checkbox highlighted](docs/auto-pronounce.png)
 - **Try Immediately Without Any API Key:** Ships with a built-in demo deck, full manual/CSV/TSV deck editor, local browser speech pronunciation, and optional zero-key English dictionary lookup (`dictionaryapi.dev`).  
   **无需 API Key 即可上手：** 内置体验词组、完整的手动/CSV/TSV 词表编辑、本机浏览器英语朗读，以及可选的免 Key 免费英英词典查词（`dictionaryapi.dev`）。
 - **Bring Your Own AI Key (BYOK):** Built-in presets for **OpenAI, DeepSeek, Google Gemini, OpenRouter, Groq, SiliconFlow, Local Ollama**, and any HTTPS OpenAI-compatible `/v1` endpoint. Direct browser-to-provider requests with **no auto-retries** on billable calls.  
