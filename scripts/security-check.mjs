@@ -2,6 +2,7 @@
 /**
  * Deterministic security & anti-hijacking monitor for WordFlow Open PWA.
  * Designed to run on a schedule in GitHub Actions (zero external dependencies).
+ * Optionally pushes every patrol result row to Google Sheets via Apps Script webhook.
  */
 
 const TARGET_ORIGIN = (process.env.TARGET_ORIGIN || 'https://wordflow-open.pages.dev').replace(/\/+$/, '');
@@ -11,6 +12,12 @@ const EXPECTED_CF_ACTOR = process.env.EXPECTED_CF_ACTOR || '';
 
 const failures = [];
 const notes = [];
+const summary = {
+  httpStatus: 'ERR',
+  headers: '未检查',
+  scriptsAndSw: '未检查',
+  committer: '未检查',
+};
 
 function fail(message) {
   failures.push(message);
@@ -47,6 +54,7 @@ function isRelativeOrSameOrigin(rawUrl) {
 
 async function checkLiveSite() {
   const res = await fetchWithRetry(`${TARGET_ORIGIN}/`);
+  summary.httpStatus = String(res.status);
   if (res.status !== 200) {
     fail(`Homepage returned HTTP ${res.status} (expected 200)`);
     return;
@@ -54,6 +62,8 @@ async function checkLiveSite() {
   ok(`Homepage HTTP 200 at ${TARGET_ORIGIN}/`);
 
   const h = res.headers;
+  const headerErrorsBefore = failures.length;
+
   const hsts = h.get('strict-transport-security') || '';
   if (!/max-age=\d+/i.test(hsts) || !/includesubdomains/i.test(hsts)) {
     fail(`Missing or weakened Strict-Transport-Security header: "${hsts}"`);
@@ -94,16 +104,17 @@ async function checkLiveSite() {
       fail(`Header ${name} mismatch: got "${actual}", expected "${expected}"`);
     }
   }
+  summary.headers = failures.length === headerErrorsBefore ? '完好 (HSTS/严格CSP/DENY)' : '异常';
   ok('Anti-clickjacking & isolation headers intact');
 
   const html = await res.text();
+  const assetErrorsBefore = failures.length;
   if (!/<title>[^<]*(词间|WordFlow)[^<]*<\/title>/i.test(html)) {
     fail('Homepage <title> no longer matches WordFlow / 词间 (possible defacement)');
   } else {
     ok('Homepage title intact');
   }
 
-  // Verify every <script> tag is same-origin external with empty body
   const scriptRegex = /<script\b([^>]*)>([\s\S]*?)<\/script>/gi;
   const scripts = [...html.matchAll(scriptRegex)];
   if (scripts.length === 0) {
@@ -126,7 +137,6 @@ async function checkLiveSite() {
   }
   ok(`Verified ${scripts.length} script tag(s) are strictly same-origin with zero inline code`);
 
-  // Verify every stylesheet link is same-origin
   const linkRegex = /<link\b([^>]*)>/gi;
   for (const match of html.matchAll(linkRegex)) {
     const attrs = match[1] || '';
@@ -138,7 +148,6 @@ async function checkLiveSite() {
   }
   ok('Verified stylesheets are strictly same-origin');
 
-  // Verify Service Worker integrity
   const swRes = await fetchWithRetry(`${TARGET_ORIGIN}/sw.js`);
   if (swRes.status !== 200) {
     fail(`Service worker /sw.js returned HTTP ${swRes.status}`);
@@ -151,7 +160,6 @@ async function checkLiveSite() {
     }
   }
 
-  // Verify PWA manifest availability
   const manifestRes = await fetchWithRetry(`${TARGET_ORIGIN}/manifest.webmanifest`);
   if (manifestRes.status !== 200) {
     fail(`Manifest /manifest.webmanifest returned HTTP ${manifestRes.status}`);
@@ -163,12 +171,16 @@ async function checkLiveSite() {
       ok('PWA manifest intact');
     }
   }
+
+  summary.scriptsAndSw =
+    failures.length === assetErrorsBefore ? `${scripts.length}同源脚本/零内联/SW完好` : '异常';
 }
 
 async function checkGitHubIntegrity() {
   const token = process.env.GITHUB_TOKEN;
   const repo = process.env.GITHUB_REPOSITORY || `${EXPECTED_OWNER}/${EXPECTED_REPO}`;
   if (!token) {
+    summary.committer = '本地运行未校验';
     notes.push('INFO: GITHUB_TOKEN not set; skipping GitHub API committer check.');
     return null;
   }
@@ -181,22 +193,27 @@ async function checkGitHubIntegrity() {
 
   const res = await fetchWithRetry(`https://api.github.com/repos/${repo}/commits?sha=main&per_page=5`, { headers });
   if (!res.ok) {
+    summary.committer = `API错误(${res.status})`;
     fail(`GitHub API commits check failed with HTTP ${res.status}`);
     return null;
   }
   const commits = await res.json();
   if (!Array.isArray(commits) || commits.length === 0) {
+    summary.committer = '空提交';
     fail('GitHub API returned no commits on main');
     return null;
   }
 
   const headSha = commits[0].sha;
+  const authors = new Set();
   for (const item of commits) {
     const login = item.author?.login || item.committer?.login || '';
+    if (login) authors.add(login);
     if (login && login.toLowerCase() !== EXPECTED_OWNER.toLowerCase()) {
       fail(`Unexpected committer "${login}" found on main at commit ${item.sha?.slice(0, 7)}`);
     }
   }
+  summary.committer = [...authors].join(', ') || EXPECTED_OWNER;
   ok(`GitHub main HEAD ${headSha.slice(0, 7)} verified (all recent commits by ${EXPECTED_OWNER})`);
   return headSha;
 }
@@ -254,11 +271,55 @@ async function checkCloudflareOptional(githubHeadSha) {
   }
 }
 
+async function reportToGoogleDrive(timestamp) {
+  const webhookUrl = (process.env.GDRIVE_WEBHOOK_URL || '').trim();
+  const webhookSecret = (process.env.GDRIVE_WEBHOOK_SECRET || '').trim();
+  if (!webhookUrl) {
+    notes.push('INFO: GDRIVE_WEBHOOK_URL not configured; skipping Google Drive patrol log append.');
+    return;
+  }
+
+  const serverUrl = process.env.GITHUB_SERVER_URL || 'https://github.com';
+  const repo = process.env.GITHUB_REPOSITORY || `${EXPECTED_OWNER}/${EXPECTED_REPO}`;
+  const runId = process.env.GITHUB_RUN_ID || '';
+  const runUrl = runId ? `${serverUrl}/${repo}/actions/runs/${runId}` : `${serverUrl}/${repo}/actions`;
+
+  const row = [
+    timestamp,
+    failures.length === 0 ? 'PASS' : 'FAIL',
+    summary.httpStatus,
+    summary.headers,
+    summary.scriptsAndSw,
+    summary.committer,
+    failures.length === 0 ? '无' : failures.join(' | ').slice(0, 500),
+    runUrl,
+  ];
+
+  try {
+    const res = await fetch(webhookUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ secret: webhookSecret, sheet: '巡检日志', rows: [row] }),
+      redirect: 'follow',
+      signal: AbortSignal.timeout(15000),
+    });
+    if (!res.ok) {
+      notes.push(`WARN: Google Drive webhook returned HTTP ${res.status}`);
+    } else {
+      ok('Patrol log appended to Google Drive spreadsheet (巡检日志)');
+    }
+  } catch (err) {
+    notes.push(`WARN: Failed to push patrol log to Google Drive: ${err instanceof Error ? err.message : String(err)}`);
+  }
+}
+
 async function main() {
-  console.log(`=== WordFlow Open Security Monitor (${new Date().toISOString()}) ===`);
+  const timestamp = new Date().toISOString();
+  console.log(`=== WordFlow Open Security Monitor (${timestamp}) ===`);
   await checkLiveSite();
   const headSha = await checkGitHubIntegrity();
   await checkCloudflareOptional(headSha);
+  await reportToGoogleDrive(timestamp);
 
   for (const line of notes) console.log(line);
 
