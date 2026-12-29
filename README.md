@@ -19,7 +19,7 @@
 - **Installable PWA (Safari & Chrome):** Works offline on iOS Safari (*Share → Add to Home Screen*), Android Chrome (*Install App*), and Desktop browsers.  
   **可安装 PWA（支持 Safari 与 Chrome）：** 支持 iOS Safari（*分享 → 添加到主屏幕*）、Android Chrome（*安装应用*）及桌面浏览器安装，断网也可离线背词。
 - **Recommended: Generate & Import TXT / CSV Decks with Any AI Chat (Zero API Cost):** Click **Import TXT / CSV** to load decks generated directly by free AI chat apps like **ChatGPT, Gemini, Doubao, or DeepSeek** — with both English phrases and Chinese meanings included in the right format. This saves API costs completely and is our recommended workflow, since conversational AI produces far more flexible, personalized definitions than rigid API outputs.  
-  **推荐玩法：直接让豆包（糖包）/ DeepSeek（大肥鱼）/ ChatGPT / Gemini 等 AI 生成词书导入（省掉 API 钱）：** 点击右上角 **导入 TXT / CSV**，可以直接导入让各类 AI 对话工具按格式生成好的词书，中文释义也能一并生成——既能直接省下 API 费用，也是最推荐的使用方式，因为直接调 API 生成的释义往往比较死板，而用对话式 AI 可以按你的语境和偏好灵活定制。
+  **推荐玩法：直接让糖包 / 大肥鱼 / ChatGPT / Gemini 等 AI 生成词书导入（省掉 API 钱）：** 点击右上角 **导入 TXT / CSV**，可以直接导入让各类 AI 对话工具按格式生成好的词书，中文释义也能一并生成——既能直接省下 API 费用，也是最推荐的使用方式，因为直接调 API 生成的释义往往比较死板，而用对话式 AI 可以按你的语境和偏好灵活定制。
 
   ![Import TXT or CSV deck button highlighted](docs/import-txt-csv.png)
 - **Opt-In Auto-Pronounce for Shadowing (Off by Default):** Check **Auto-Pronounce** in the top-right corner during study to automatically hear each card and read along aloud. It is intentionally off by default so your device never unexpectedly speaks out loud in quiet or public places.  
