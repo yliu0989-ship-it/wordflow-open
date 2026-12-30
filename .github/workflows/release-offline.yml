@@ -1,4 +1,4 @@
-name: Build Offline HTML & Android APK Release
+name: Build Offline HTML, Windows EXE & Android APK Release
 
 on:
   push:
@@ -7,15 +7,15 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: 'Release tag name (e.g. v1.0.0)'
+        description: 'Release tag name (e.g. v1.0.1)'
         required: false
-        default: 'v1.0.0'
+        default: 'v1.0.1'
 
 permissions:
   contents: write
 
 jobs:
-  build-and-release:
+  build-android-and-html:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -53,14 +53,13 @@ jobs:
       - name: Apply custom WordFlow Open Android icons & theme
         run: |
           python3 - <<'PY'
-          import os, shutil
+          import shutil
           from pathlib import Path
 
           res = Path("android/app/src/main/res")
           icon512 = Path("public/icon-512.png")
           icon192 = Path("public/icon-192.png")
 
-          # Replace standard mipmap launcher icons with our custom sage-green icon
           for mipmap in res.glob("mipmap-*"):
               if not mipmap.is_dir():
                   continue
@@ -79,7 +78,6 @@ jobs:
                   '</resources>\n',
                   encoding="utf-8",
               )
-          print("Applied custom Android launcher icons and sage-green background.")
           PY
 
       - name: Build offline Android APK
@@ -88,48 +86,106 @@ jobs:
           chmod +x gradlew
           ./gradlew assembleDebug --no-daemon
 
-      - name: Collect release artifacts
+      - name: Collect HTML & APK artifacts
         run: |
           mkdir -p release-assets
           cp dist-singlefile/wordflow-open-offline.html release-assets/wordflow-open-offline.html
           cp android/app/build/outputs/apk/debug/app-debug.apk release-assets/wordflow-open-android.apk
           ls -lh release-assets/
 
-      - name: Upload workflow artifacts
+      - name: Upload HTML & APK artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: wordflow-open-offline-bundle
+          name: assets-html-android
           path: release-assets/
+
+  build-windows-exe:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Setup Rust stable
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build Tauri v2 Windows EXE (portable + installer)
+        env:
+          TAURI_ENV_PLATFORM: windows
+        run: npx --yes @tauri-apps/cli@2 build --bundles nsis
+
+      - name: Collect Windows EXE artifacts
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path release-assets | Out-Null
+          Copy-Item "src-tauri\target\release\wordflow-open.exe" "release-assets\wordflow-open-windows-portable.exe"
+          $setup = Get-ChildItem "src-tauri\target\release\bundle\nsis\*-setup.exe" | Select-Object -First 1
+          if ($setup) {
+            Copy-Item $setup.FullName "release-assets\wordflow-open-windows-setup.exe"
+          }
+          Get-ChildItem release-assets | Format-Table Name, Length
+
+      - name: Upload Windows EXE artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: assets-windows
+          path: release-assets/
+
+  publish-release:
+    needs: [build-android-and-html, build-windows-exe]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Download all artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: all-assets
+          merge-multiple: true
+
+      - name: Verify collected release files
+        run: ls -lh all-assets/
 
       - name: Publish GitHub Release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          TAG_NAME: ${{ github.ref_type == 'tag' && github.ref_name || inputs.tag || 'v1.0.0' }}
+          TAG_NAME: ${{ github.ref_type == 'tag' && github.ref_name || inputs.tag || 'v1.0.1' }}
         run: |
           python3 - <<'PY'
           from pathlib import Path
           notes = """## 词间 Open · 离线版安装包（无需域名 / 断网可用）
 
-          - **`wordflow-open-offline.html`（约 320 KB，电脑/平板通用）**：纯单文件离线网页，下载后直接双击用 Chrome / Edge / Safari 打开即可背词、导入 TXT/CSV、导出备份，完全不依赖任何网站域名。
-          - **`wordflow-open-android.apk`（Android 安卓离线版）**：内置完整离线前端资源，下载后在安卓手机直接安装即可离线使用（支持系统返回键导航、本机英语发音、自配 AI Key）。
+          - **`wordflow-open-windows-portable.exe`（Windows 绿色便携版，约 4–6 MB）**：免安装、双击直接打开桌面窗口运行（基于 Windows 10/11 自带 WebView2，无需域名、断网可用）。首次运行如遇 Windows SmartScreen 提示，点「更多信息 → 仍要运行」即可。
+          - **`wordflow-open-windows-setup.exe`（Windows 标准安装版）**：自动创建桌面与开始菜单快捷方式及卸载程序。
+          - **`wordflow-open-android.apk`（Android 安卓离线版）**：内置完整离线前端资源，下载后在安卓手机直接安装即可离线使用。
+          - **`wordflow-open-offline.html`（约 320 KB，Windows / macOS / Linux 通用）**：纯单文件离线网页，双击用任意浏览器即可打开。
 
           ---
 
           ## WordFlow Open · Offline Distribution (No Domain Required)
 
-          - **`wordflow-open-offline.html` (~320 KB, Desktop & Tablet):** Self-contained single HTML file. Double-click to open locally in any modern browser.
-          - **`wordflow-open-android.apk` (Android):** Standalone offline Android APK built directly from this open-source repository via Capacitor.
+          - **`wordflow-open-windows-portable.exe` (Windows Portable, ~4–6 MB):** Standalone Tauri v2 desktop executable using Windows WebView2 — double-click to run offline without installation.
+          - **`wordflow-open-windows-setup.exe` (Windows Installer):** Standard NSIS installer with desktop shortcut.
+          - **`wordflow-open-android.apk` (Android):** Standalone offline Android APK via Capacitor.
+          - **`wordflow-open-offline.html` (~320 KB, Cross-platform):** Self-contained single HTML file for any modern browser.
           """
           cleaned = "\n".join(line[10:] if line.startswith("          ") else line for line in notes.splitlines())
           Path("release-notes.md").write_text(cleaned.strip() + "\n", encoding="utf-8")
           PY
 
           if gh release view "$TAG_NAME" >/dev/null 2>&1; then
-            gh release upload "$TAG_NAME" release-assets/wordflow-open-offline.html release-assets/wordflow-open-android.apk --clobber
+            gh release upload "$TAG_NAME" all-assets/* --clobber
           else
             gh release create "$TAG_NAME" \
-              release-assets/wordflow-open-offline.html \
-              release-assets/wordflow-open-android.apk \
-              --title "词间 Open ${TAG_NAME} · 离线 HTML & Android APK" \
+              all-assets/* \
+              --title "词间 Open ${TAG_NAME} · Windows EXE / Android APK / 离线 HTML" \
               --notes-file release-notes.md
           fi

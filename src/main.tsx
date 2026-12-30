@@ -15,7 +15,8 @@ const canRegisterSw =
   (window.location.protocol === 'https:' ||
     window.location.hostname === 'localhost' ||
     window.location.hostname === '127.0.0.1') &&
-  !('Capacitor' in window);
+  !('Capacitor' in window) &&
+  !('__TAURI_INTERNALS__' in window);
 
 if (canRegisterSw) {
   window.addEventListener('load', () => {

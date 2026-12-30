@@ -1,7 +1,7 @@
 import { defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 
-const BUILD_CSP = [
+const BUILD_CSP_DIRECTIVES = [
   "default-src 'self'",
   "script-src 'self'",
   "style-src 'self'",
@@ -12,8 +12,7 @@ const BUILD_CSP = [
   "object-src 'none'",
   "base-uri 'none'",
   "form-action 'self'",
-  'upgrade-insecure-requests',
-].join('; ');
+];
 
 function productionCspMetaPlugin(): Plugin {
   let isBuild = false;
@@ -24,9 +23,12 @@ function productionCspMetaPlugin(): Plugin {
     },
     transformIndexHtml(html) {
       if (!isBuild) return html;
+      const directives = process.env.TAURI_ENV_PLATFORM
+        ? BUILD_CSP_DIRECTIVES
+        : [...BUILD_CSP_DIRECTIVES, 'upgrade-insecure-requests'];
       return html.replace(
         '<meta charset="UTF-8" />',
-        `<meta charset="UTF-8" />\n    <meta http-equiv="Content-Security-Policy" content="${BUILD_CSP}" />`,
+        `<meta charset="UTF-8" />\n    <meta http-equiv="Content-Security-Policy" content="${directives.join('; ')}" />`,
       );
     },
   };
