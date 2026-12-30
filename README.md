@@ -5,7 +5,7 @@
 
 - **Live App (Global / Cloudflare Pages):** https://wordflow-open.pages.dev
 - **Live App (Mirror / Tencent EdgeOne Pages — may be accessible from Mainland China / 大陆可能可以连接):** https://wordflow-open.edgeone.dev
-- **Offline Downloads (Windows EXE, macOS DMG, Android APK & Single-File HTML / 离线 Windows EXE、macOS DMG、安卓 APK 与单文件 HTML 下载):** https://github.com/yliu0989-ship-it/wordflow-open/releases/latest ([First-launch guide / 首次打开说明](#offline-app-first-launch-guide--离线安装包首次打开说明))
+- **Offline Downloads (Windows EXE, macOS DMG, Linux deb/rpm/AppImage, Android APK & Single-File HTML / 离线 Windows、macOS、三系 Linux、安卓与单文件 HTML 下载):** https://github.com/yliu0989-ship-it/wordflow-open/releases/latest ([First-launch guide / 首次打开说明](#offline-app-first-launch-guide--离线安装包首次打开说明))
 - **License:** MIT
 
 ---
@@ -63,6 +63,12 @@ Open the `.dmg` and drag **WordFlow Open** into **Applications**. If macOS shows
 
 If Windows Defender SmartScreen prompts **Windows protected your PC**, click **More info → Run anyway**.  
 如遇 Windows SmartScreen 蓝屏提示「Windows 已保护你的电脑」，点击 **更多信息 → 仍要运行** 即可。
+
+### Linux (`.deb` / `.rpm` / `.AppImage` — No Source Build Needed / 三系免源码安装)
+
+- **Debian / Ubuntu / Mint / Pop!_OS (`.deb`):** `sudo apt install ./wordflow-open-linux-amd64.deb`
+- **Fedora / RHEL / Rocky / openSUSE (`.rpm`):** `sudo dnf install ./wordflow-open-linux-x86_64.rpm` (or `sudo zypper install` on openSUSE)
+- **Arch / Manjaro / All Distros (`.AppImage`):** `chmod +x wordflow-open-linux-x86_64.AppImage && ./wordflow-open-linux-x86_64.AppImage`
 
 ---
 
