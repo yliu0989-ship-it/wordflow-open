@@ -3,7 +3,8 @@
 **Local-first, zero-backend, BYOK (Bring Your Own Key) vocabulary & phrase learning PWA.**  
 **词间开源版 · 零后端、本地离线优先、自带 API Key 的单词与短语学习 PWA。**
 
-- **Live App (Free Cloudflare Pages):** https://wordflow-open.pages.dev
+- **Live App (Global / Cloudflare Pages):** https://wordflow-open.pages.dev
+- **Live App (Mainland China Friendly / Tencent EdgeOne Pages / 中国大陆直连入口):** https://wordflow-open-dpt4nwe1z2cc.edgeone.dev
 - **License:** MIT
 
 ---

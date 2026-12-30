@@ -1,23 +1,30 @@
 #!/usr/bin/env node
 /**
  * Deterministic security & anti-hijacking monitor for WordFlow Open PWA.
- * Designed to run on a schedule in GitHub Actions (zero external dependencies).
- * Optionally pushes every patrol result row to Google Sheets via Apps Script webhook.
+ * Supports monitoring multiple deployment origins (Cloudflare Pages + EdgeOne Pages)
+ * and appends every patrol run to Google Sheets via Apps Script webhook when configured.
  */
 
-const TARGET_ORIGIN = (process.env.TARGET_ORIGIN || 'https://wordflow-open.pages.dev').replace(/\/+$/, '');
+const rawOrigins =
+  process.env.TARGET_ORIGINS ||
+  process.env.TARGET_ORIGIN ||
+  'https://wordflow-open.pages.dev,https://wordflow-open-dpt4nwe1z2cc.edgeone.dev';
+
+const TARGET_ORIGINS = rawOrigins
+  .split(',')
+  .map((s) => s.trim().replace(/\/+$/, ''))
+  .filter(Boolean);
+
 const EXPECTED_OWNER = process.env.EXPECTED_OWNER || 'yliu0989-ship-it';
 const EXPECTED_REPO = process.env.EXPECTED_REPO || 'wordflow-open';
 const EXPECTED_CF_ACTOR = process.env.EXPECTED_CF_ACTOR || '';
 
 const failures = [];
 const notes = [];
-const summary = {
-  httpStatus: 'ERR',
-  headers: '未检查',
-  scriptsAndSw: '未检查',
-  committer: '未检查',
-};
+const httpStatuses = [];
+let allHeadersOk = true;
+let allAssetsOk = true;
+let committerSummary = '未检查';
 
 function fail(message) {
   failures.push(message);
@@ -52,23 +59,42 @@ function isRelativeOrSameOrigin(rawUrl) {
   return true;
 }
 
-async function checkLiveSite() {
-  const res = await fetchWithRetry(`${TARGET_ORIGIN}/`);
-  summary.httpStatus = String(res.status);
-  if (res.status !== 200) {
-    fail(`Homepage returned HTTP ${res.status} (expected 200)`);
+function shortHost(origin) {
+  try {
+    return new URL(origin).hostname;
+  } catch {
+    return origin;
+  }
+}
+
+async function checkLiveSite(origin) {
+  const host = shortHost(origin);
+  let res;
+  try {
+    res = await fetchWithRetry(`${origin}/`);
+  } catch (err) {
+    httpStatuses.push(`${host}:ERR`);
+    allHeadersOk = false;
+    allAssetsOk = false;
+    fail(`[${host}] Unreachable: ${err instanceof Error ? err.message : String(err)}`);
     return;
   }
-  ok(`Homepage HTTP 200 at ${TARGET_ORIGIN}/`);
+
+  httpStatuses.push(`${host}:${res.status}`);
+  if (res.status !== 200) {
+    allHeadersOk = false;
+    allAssetsOk = false;
+    fail(`[${host}] Homepage returned HTTP ${res.status} (expected 200)`);
+    return;
+  }
+  ok(`[${host}] Homepage HTTP 200`);
 
   const h = res.headers;
   const headerErrorsBefore = failures.length;
 
   const hsts = h.get('strict-transport-security') || '';
   if (!/max-age=\d+/i.test(hsts) || !/includesubdomains/i.test(hsts)) {
-    fail(`Missing or weakened Strict-Transport-Security header: "${hsts}"`);
-  } else {
-    ok('HSTS header intact');
+    fail(`[${host}] Missing or weakened Strict-Transport-Security header: "${hsts}"`);
   }
 
   const csp = h.get('content-security-policy') || '';
@@ -82,13 +108,11 @@ async function checkLiveSite() {
   ];
   for (const token of requiredCspTokens) {
     if (!csp.includes(token)) {
-      fail(`CSP header missing required directive: ${token}`);
+      fail(`[${host}] CSP header missing required directive: ${token}`);
     }
   }
   if (/unsafe-inline|unsafe-eval/i.test(csp)) {
-    fail(`CSP header contains forbidden unsafe directive: "${csp}"`);
-  } else if (csp) {
-    ok('Strict CSP header intact (no unsafe-inline / unsafe-eval)');
+    fail(`[${host}] CSP header contains forbidden unsafe directive: "${csp}"`);
   }
 
   const exactHeaders = [
@@ -101,41 +125,42 @@ async function checkLiveSite() {
   for (const [name, expected] of exactHeaders) {
     const actual = (h.get(name) || '').trim();
     if (actual.toLowerCase() !== expected.toLowerCase()) {
-      fail(`Header ${name} mismatch: got "${actual}", expected "${expected}"`);
+      fail(`[${host}] Header ${name} mismatch: got "${actual}", expected "${expected}"`);
     }
   }
-  summary.headers = failures.length === headerErrorsBefore ? '完好 (HSTS/严格CSP/DENY)' : '异常';
-  ok('Anti-clickjacking & isolation headers intact');
+
+  if (failures.length > headerErrorsBefore) {
+    allHeadersOk = false;
+  } else {
+    ok(`[${host}] All security & anti-hijacking headers intact`);
+  }
 
   const html = await res.text();
   const assetErrorsBefore = failures.length;
   if (!/<title>[^<]*(词间|WordFlow)[^<]*<\/title>/i.test(html)) {
-    fail('Homepage <title> no longer matches WordFlow / 词间 (possible defacement)');
-  } else {
-    ok('Homepage title intact');
+    fail(`[${host}] Homepage <title> no longer matches WordFlow / 词间 (possible defacement)`);
   }
 
   const scriptRegex = /<script\b([^>]*)>([\s\S]*?)<\/script>/gi;
   const scripts = [...html.matchAll(scriptRegex)];
   if (scripts.length === 0) {
-    fail('Homepage contains 0 <script> tags (unexpected HTML response)');
+    fail(`[${host}] Homepage contains 0 <script> tags (unexpected HTML response)`);
   }
   for (const match of scripts) {
     const attrs = match[1] || '';
     const body = (match[2] || '').trim();
     const srcMatch = attrs.match(/\bsrc\s*=\s*["']([^"']+)["']/i);
     if (!srcMatch) {
-      fail(`Detected unauthorized inline <script> without src: "${body.slice(0, 80)}"`);
+      fail(`[${host}] Detected unauthorized inline <script> without src: "${body.slice(0, 80)}"`);
       continue;
     }
     if (body.length > 0) {
-      fail(`Detected unexpected inline body inside <script src="${srcMatch[1]}">`);
+      fail(`[${host}] Detected unexpected inline body inside <script src="${srcMatch[1]}">`);
     }
     if (!isRelativeOrSameOrigin(srcMatch[1])) {
-      fail(`Detected external third-party script src: "${srcMatch[1]}"`);
+      fail(`[${host}] Detected external third-party script src: "${srcMatch[1]}"`);
     }
   }
-  ok(`Verified ${scripts.length} script tag(s) are strictly same-origin with zero inline code`);
 
   const linkRegex = /<link\b([^>]*)>/gi;
   for (const match of html.matchAll(linkRegex)) {
@@ -143,44 +168,42 @@ async function checkLiveSite() {
     if (!/\brel\s*=\s*["'][^"']*stylesheet[^"']*["']/i.test(attrs)) continue;
     const hrefMatch = attrs.match(/\bhref\s*=\s*["']([^"']+)["']/i);
     if (hrefMatch && !isRelativeOrSameOrigin(hrefMatch[1])) {
-      fail(`Detected external third-party stylesheet href: "${hrefMatch[1]}"`);
+      fail(`[${host}] Detected external third-party stylesheet href: "${hrefMatch[1]}"`);
     }
   }
-  ok('Verified stylesheets are strictly same-origin');
 
-  const swRes = await fetchWithRetry(`${TARGET_ORIGIN}/sw.js`);
+  const swRes = await fetchWithRetry(`${origin}/sw.js`);
   if (swRes.status !== 200) {
-    fail(`Service worker /sw.js returned HTTP ${swRes.status}`);
+    fail(`[${host}] Service worker /sw.js returned HTTP ${swRes.status}`);
   } else {
     const swText = await swRes.text();
     if (!swText.includes('url.origin !== self.location.origin')) {
-      fail('Service worker /sw.js missing same-origin guard (possible SW tampering)');
-    } else {
-      ok('Service worker /sw.js intact');
+      fail(`[${host}] Service worker /sw.js missing same-origin guard (possible SW tampering)`);
     }
   }
 
-  const manifestRes = await fetchWithRetry(`${TARGET_ORIGIN}/manifest.webmanifest`);
+  const manifestRes = await fetchWithRetry(`${origin}/manifest.webmanifest`);
   if (manifestRes.status !== 200) {
-    fail(`Manifest /manifest.webmanifest returned HTTP ${manifestRes.status}`);
+    fail(`[${host}] Manifest /manifest.webmanifest returned HTTP ${manifestRes.status}`);
   } else {
     const manifest = await manifestRes.json().catch(() => null);
     if (!manifest || typeof manifest.name !== 'string') {
-      fail('Manifest /manifest.webmanifest is invalid JSON');
-    } else {
-      ok('PWA manifest intact');
+      fail(`[${host}] Manifest /manifest.webmanifest is invalid JSON`);
     }
   }
 
-  summary.scriptsAndSw =
-    failures.length === assetErrorsBefore ? `${scripts.length}同源脚本/零内联/SW完好` : '异常';
+  if (failures.length > assetErrorsBefore) {
+    allAssetsOk = false;
+  } else {
+    ok(`[${host}] Verified ${scripts.length} same-origin script(s), stylesheets, /sw.js, and manifest`);
+  }
 }
 
 async function checkGitHubIntegrity() {
   const token = process.env.GITHUB_TOKEN;
   const repo = process.env.GITHUB_REPOSITORY || `${EXPECTED_OWNER}/${EXPECTED_REPO}`;
   if (!token) {
-    summary.committer = '本地运行未校验';
+    committerSummary = '本地运行未校验';
     notes.push('INFO: GITHUB_TOKEN not set; skipping GitHub API committer check.');
     return null;
   }
@@ -193,13 +216,13 @@ async function checkGitHubIntegrity() {
 
   const res = await fetchWithRetry(`https://api.github.com/repos/${repo}/commits?sha=main&per_page=5`, { headers });
   if (!res.ok) {
-    summary.committer = `API错误(${res.status})`;
+    committerSummary = `API错误(${res.status})`;
     fail(`GitHub API commits check failed with HTTP ${res.status}`);
     return null;
   }
   const commits = await res.json();
   if (!Array.isArray(commits) || commits.length === 0) {
-    summary.committer = '空提交';
+    committerSummary = '空提交';
     fail('GitHub API returned no commits on main');
     return null;
   }
@@ -213,7 +236,7 @@ async function checkGitHubIntegrity() {
       fail(`Unexpected committer "${login}" found on main at commit ${item.sha?.slice(0, 7)}`);
     }
   }
-  summary.committer = [...authors].join(', ') || EXPECTED_OWNER;
+  committerSummary = [...authors].join(', ') || EXPECTED_OWNER;
   ok(`GitHub main HEAD ${headSha.slice(0, 7)} verified (all recent commits by ${EXPECTED_OWNER})`);
   return headSha;
 }
@@ -287,10 +310,10 @@ async function reportToGoogleDrive(timestamp) {
   const row = [
     timestamp,
     failures.length === 0 ? 'PASS' : 'FAIL',
-    summary.httpStatus,
-    summary.headers,
-    summary.scriptsAndSw,
-    summary.committer,
+    httpStatuses.join(' | '),
+    allHeadersOk ? `双站完好 (${TARGET_ORIGINS.length}站 HSTS/严格CSP/DENY)` : '异常',
+    allAssetsOk ? `双站同源脚本/零内联/SW完好` : '异常',
+    committerSummary,
     failures.length === 0 ? '无' : failures.join(' | ').slice(0, 500),
     runUrl,
   ];
@@ -316,7 +339,9 @@ async function reportToGoogleDrive(timestamp) {
 async function main() {
   const timestamp = new Date().toISOString();
   console.log(`=== WordFlow Open Security Monitor (${timestamp}) ===`);
-  await checkLiveSite();
+  for (const origin of TARGET_ORIGINS) {
+    await checkLiveSite(origin);
+  }
   const headSha = await checkGitHubIntegrity();
   await checkCloudflareOptional(headSha);
   await reportToGoogleDrive(timestamp);
