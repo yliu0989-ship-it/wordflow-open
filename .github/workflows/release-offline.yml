@@ -1,4 +1,4 @@
-name: Build Offline HTML, Windows EXE & Android APK Release
+name: Build Offline HTML, Windows EXE, macOS DMG & Android APK Release
 
 on:
   push:
@@ -7,9 +7,9 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: 'Release tag name (e.g. v1.0.1)'
+        description: 'Release tag name (e.g. v1.0.2)'
         required: false
-        default: 'v1.0.1'
+        default: 'v1.0.2'
 
 permissions:
   contents: write
@@ -140,8 +140,53 @@ jobs:
           name: assets-windows
           path: release-assets/
 
+  build-macos-dmg:
+    runs-on: macos-latest
+    timeout-minutes: 25
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Setup Rust stable (Apple Silicon + Intel universal targets)
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-darwin,x86_64-apple-darwin
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build Tauri v2 macOS Universal DMG
+        env:
+          TAURI_ENV_PLATFORM: macos
+          CI: true
+        run: npx --yes @tauri-apps/cli@2 build --target universal-apple-darwin --bundles dmg
+
+      - name: Collect macOS DMG artifact
+        run: |
+          mkdir -p release-assets
+          DMG_PATH=$(find src-tauri/target/universal-apple-darwin/release/bundle/dmg -maxdepth 1 -name '*.dmg' | head -n 1)
+          if [ -z "$DMG_PATH" ]; then
+            echo "ERROR: No .dmg file found!"
+            ls -laR src-tauri/target/universal-apple-darwin/release/bundle/ || true
+            exit 1
+          fi
+          cp "$DMG_PATH" release-assets/wordflow-open-macos-universal.dmg
+          ls -lh release-assets/
+
+      - name: Upload macOS DMG artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: assets-macos
+          path: release-assets/
+
   publish-release:
-    needs: [build-android-and-html, build-windows-exe]
+    needs: [build-android-and-html, build-windows-exe, build-macos-dmg]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -159,12 +204,13 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_REPO: ${{ github.repository }}
           TARGET_SHA: ${{ github.sha }}
-          TAG_NAME: ${{ github.ref_type == 'tag' && github.ref_name || inputs.tag || 'v1.0.1' }}
+          TAG_NAME: ${{ github.ref_type == 'tag' && github.ref_name || inputs.tag || 'v1.0.2' }}
         run: |
           python3 - <<'PY'
           from pathlib import Path
           notes = """## 词间 Open · 离线版安装包（无需域名 / 断网可用）
 
+          - **`wordflow-open-macos-universal.dmg`（macOS 通用安装包，支持 Apple Silicon M1–M4 与 Intel 芯片）**：双击打开镜像，把 `WordFlow Open` 拖入「应用程序」即可离线使用。因免费开源版未购置 Apple 公证证书，首次打开如提示「无法验证开发者」或「已损坏」，请在「终端」执行一次 `xattr -cr "/Applications/WordFlow Open.app"` 后再双击打开（或在系统设置 → 隐私与安全性 → 仍要打开）。
           - **`wordflow-open-windows-portable.exe`（Windows 绿色便携版，约 3.1 MB）**：免安装、双击直接打开桌面窗口运行（基于 Windows 10/11 自带 WebView2，无需域名、断网可用）。首次运行如遇 Windows SmartScreen 提示，点「更多信息 → 仍要运行」即可。
           - **`wordflow-open-windows-setup.exe`（Windows 标准安装版，约 1.2 MB）**：自动创建桌面与开始菜单快捷方式及卸载程序。
           - **`wordflow-open-android.apk`（Android 安卓离线版，约 4.2 MB）**：内置完整离线前端资源，下载后在安卓手机直接安装即可离线使用。
@@ -174,6 +220,7 @@ jobs:
 
           ## WordFlow Open · Offline Distribution (No Domain Required)
 
+          - **`wordflow-open-macos-universal.dmg` (macOS Universal — Apple Silicon & Intel):** Drag `WordFlow Open` into Applications. Since this free open-source build is not notarized with a paid Apple Developer ID, run `xattr -cr "/Applications/WordFlow Open.app"` once in Terminal if macOS Gatekeeper blocks first launch.
           - **`wordflow-open-windows-portable.exe` (Windows Portable, ~3.1 MB):** Standalone Tauri v2 desktop executable using Windows WebView2 — double-click to run offline without installation.
           - **`wordflow-open-windows-setup.exe` (Windows Installer, ~1.2 MB):** Standard NSIS installer with desktop shortcut.
           - **`wordflow-open-android.apk` (Android, ~4.2 MB):** Standalone offline Android APK via Capacitor.
@@ -190,6 +237,6 @@ jobs:
               all-assets/* \
               -R "$GH_REPO" \
               --target "$TARGET_SHA" \
-              --title "词间 Open ${TAG_NAME} · Windows EXE / Android APK / 离线 HTML" \
+              --title "词间 Open ${TAG_NAME} · Windows EXE / macOS DMG / Android APK / 离线 HTML" \
               --notes-file release-notes.md
           fi
