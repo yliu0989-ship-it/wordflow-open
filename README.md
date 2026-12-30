@@ -5,7 +5,7 @@
 
 - **Live App (Global / Cloudflare Pages):** https://wordflow-open.pages.dev
 - **Live App (Mirror / Tencent EdgeOne Pages — may be accessible from Mainland China / 大陆可能可以连接):** https://wordflow-open.edgeone.dev
-- **Offline Downloads (Windows EXE, macOS DMG, Android APK & Single-File HTML / 离线 Windows EXE、macOS DMG、安卓 APK 与单文件 HTML 下载):** https://github.com/yliu0989-ship-it/wordflow-open/releases/latest
+- **Offline Downloads (Windows EXE, macOS DMG, Android APK & Single-File HTML / 离线 Windows EXE、macOS DMG、安卓 APK 与单文件 HTML 下载):** https://github.com/yliu0989-ship-it/wordflow-open/releases/latest ([First-launch guide / 首次打开说明](#offline-app-first-launch-guide--离线安装包首次打开说明))
 - **License:** MIT
 
 ---
@@ -36,6 +36,33 @@
   **柔和纸感界面 + 自适应深色模式：** 豆沙绿浅色与深色双主题，默认跟随系统，并可在设置中自由切换「跟随系统 / 浅色 / 深色」。
 - **Keyboard & Gamepad Support:** Study with `←` / `→` / `Space`, standard USB/Bluetooth controllers (`L2` unknown, `R2` known + haptic rumble, `A/×` speak), and PS5 DualSense WebHID.  
   **支持键盘与游戏手柄背词：** 支持电脑快捷键 `←` / `→` / `空格`，以及标准 USB/蓝牙手柄（`L2` 不认识、`R2` 认识并震动、`A/×` 发音）和 PS5 DualSense WebHID 直连震动。
+
+---
+
+## Offline App First-Launch Guide / 离线安装包首次打开说明
+
+Because this is a free, open-source app without paid Apple / Microsoft code-signing certificates, macOS and Windows may show a security prompt the **first time** you open the desktop app. You only need to allow it once:  
+因免费开源版未购置付费的 Apple / Microsoft 代码签名证书，**首次打开**桌面版时系统可能会弹出安全拦截提示，按下方步骤放行一次即可永久正常使用：
+
+### macOS (`.dmg` — Apple Silicon M1–M4 & Intel)
+
+Open the `.dmg` and drag **WordFlow Open** into **Applications**. If macOS shows **“WordFlow Open” Not Opened** (do **not** click *Move to Bin*):  
+打开 `.dmg` 将 **WordFlow Open** 拖入「应用程序」。如果弹出 **“WordFlow Open” Not Opened / 无法验证开发者**（**千万不要点 Move to Bin / 移到废纸篓**）：
+
+1. **Option 1 — System Settings / 方法一（系统设置，推荐）：**  
+   Click **Done** → open **System Settings → Privacy & Security** → scroll down to **Security** → click **Open Anyway** and confirm with your password / Touch ID.  
+   点 **Done / 完成** → 打开 **系统设置 → 隐私与安全性** → 滑到最下方点击 **Open Anyway / 仍要打开**，输入密码或 Touch ID 确认即可。
+2. **Option 2 — Terminal (1 command) / 方法二（终端一行命令，若未看到按钮或提示“已损坏”）：**  
+   Open **Terminal** and run: / 打开「终端」粘贴执行：
+   ```bash
+   xattr -cr "/Applications/WordFlow Open.app"
+   ```
+   Then double-click **WordFlow Open** in Applications. / 之后即可正常双击打开。
+
+### Windows (`.exe` — Portable & Setup)
+
+If Windows Defender SmartScreen prompts **Windows protected your PC**, click **More info → Run anyway**.  
+如遇 Windows SmartScreen 蓝屏提示「Windows 已保护你的电脑」，点击 **更多信息 → 仍要运行** 即可。
 
 ---
 
