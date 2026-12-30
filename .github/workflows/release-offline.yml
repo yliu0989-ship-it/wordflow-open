@@ -157,35 +157,39 @@ jobs:
       - name: Publish GitHub Release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          TARGET_SHA: ${{ github.sha }}
           TAG_NAME: ${{ github.ref_type == 'tag' && github.ref_name || inputs.tag || 'v1.0.1' }}
         run: |
           python3 - <<'PY'
           from pathlib import Path
           notes = """## 词间 Open · 离线版安装包（无需域名 / 断网可用）
 
-          - **`wordflow-open-windows-portable.exe`（Windows 绿色便携版，约 4–6 MB）**：免安装、双击直接打开桌面窗口运行（基于 Windows 10/11 自带 WebView2，无需域名、断网可用）。首次运行如遇 Windows SmartScreen 提示，点「更多信息 → 仍要运行」即可。
-          - **`wordflow-open-windows-setup.exe`（Windows 标准安装版）**：自动创建桌面与开始菜单快捷方式及卸载程序。
-          - **`wordflow-open-android.apk`（Android 安卓离线版）**：内置完整离线前端资源，下载后在安卓手机直接安装即可离线使用。
+          - **`wordflow-open-windows-portable.exe`（Windows 绿色便携版，约 3.1 MB）**：免安装、双击直接打开桌面窗口运行（基于 Windows 10/11 自带 WebView2，无需域名、断网可用）。首次运行如遇 Windows SmartScreen 提示，点「更多信息 → 仍要运行」即可。
+          - **`wordflow-open-windows-setup.exe`（Windows 标准安装版，约 1.2 MB）**：自动创建桌面与开始菜单快捷方式及卸载程序。
+          - **`wordflow-open-android.apk`（Android 安卓离线版，约 4.2 MB）**：内置完整离线前端资源，下载后在安卓手机直接安装即可离线使用。
           - **`wordflow-open-offline.html`（约 320 KB，Windows / macOS / Linux 通用）**：纯单文件离线网页，双击用任意浏览器即可打开。
 
           ---
 
           ## WordFlow Open · Offline Distribution (No Domain Required)
 
-          - **`wordflow-open-windows-portable.exe` (Windows Portable, ~4–6 MB):** Standalone Tauri v2 desktop executable using Windows WebView2 — double-click to run offline without installation.
-          - **`wordflow-open-windows-setup.exe` (Windows Installer):** Standard NSIS installer with desktop shortcut.
-          - **`wordflow-open-android.apk` (Android):** Standalone offline Android APK via Capacitor.
+          - **`wordflow-open-windows-portable.exe` (Windows Portable, ~3.1 MB):** Standalone Tauri v2 desktop executable using Windows WebView2 — double-click to run offline without installation.
+          - **`wordflow-open-windows-setup.exe` (Windows Installer, ~1.2 MB):** Standard NSIS installer with desktop shortcut.
+          - **`wordflow-open-android.apk` (Android, ~4.2 MB):** Standalone offline Android APK via Capacitor.
           - **`wordflow-open-offline.html` (~320 KB, Cross-platform):** Self-contained single HTML file for any modern browser.
           """
           cleaned = "\n".join(line[10:] if line.startswith("          ") else line for line in notes.splitlines())
           Path("release-notes.md").write_text(cleaned.strip() + "\n", encoding="utf-8")
           PY
 
-          if gh release view "$TAG_NAME" >/dev/null 2>&1; then
-            gh release upload "$TAG_NAME" all-assets/* --clobber
+          if gh release view "$TAG_NAME" -R "$GH_REPO" >/dev/null 2>&1; then
+            gh release upload "$TAG_NAME" all-assets/* --clobber -R "$GH_REPO"
           else
             gh release create "$TAG_NAME" \
               all-assets/* \
+              -R "$GH_REPO" \
+              --target "$TARGET_SHA" \
               --title "词间 Open ${TAG_NAME} · Windows EXE / Android APK / 离线 HTML" \
               --notes-file release-notes.md
           fi
