@@ -982,7 +982,7 @@ export default function App() {
                 <Check size={40} />
               </div>
               <div className="eyebrow">A LITTLE MORE FAMILIAR</div>
-              <h1>这一组，都认识了。</h1>
+              <h1>过完一遍不算记会，能流畅反应一组词的意思才是成功</h1>
               <p>{deck.cards.length} 个单词与短语，已经完成本轮学习。</p>
               <button type="button" className="primary" disabled={!!busy} onClick={restartDeck}>
                 <RotateCcw size={18} />
