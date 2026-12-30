@@ -43,6 +43,13 @@ import { useStudyGamepad } from './hooks/useStudyGamepad';
 import { useColorScheme } from './hooks/useColorScheme';
 import { Capacitor } from '@capacitor/core';
 import { App as CapacitorApp } from '@capacitor/app';
+import {
+  isAndroidNativeTtsAvailable,
+  nativeTtsSpeak,
+  nativeTtsStop,
+  onNativeTtsEvent,
+  type NativeTtsEvent,
+} from './lib/native-tts';
 import { SettingsDialog } from './components/SettingsDialog';
 import { GamepadPanel } from './components/GamepadPanel';
 
@@ -88,8 +95,33 @@ export default function App() {
   const soundStartTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const activeSoundWord = useRef('');
   const speechActivated = useRef(false);
+  const nativeTtsHandler = useRef<((event: NativeTtsEvent) => void) | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
   const backupFileInput = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (!isAndroidNativeTtsAvailable()) return;
+    let active = true;
+    let handle: { remove: () => Promise<void> } | null = null;
+    void onNativeTtsEvent((event) => {
+      if (active) nativeTtsHandler.current?.(event);
+    })
+      .then((h) => {
+        if (!active) {
+          void h.remove();
+        } else {
+          handle = h;
+        }
+      })
+      .catch(() => {
+        // Ignore if native listener registration fails outside Android APK.
+      });
+    return () => {
+      active = false;
+      nativeTtsHandler.current = null;
+      if (handle) void handle.remove();
+    };
+  }, []);
 
   const deck = decks.find((d) => d.id === selected) || decks[0];
   const card = deck?.cards.find((c) => c.id === deck.queue[0]);
@@ -103,6 +135,7 @@ export default function App() {
 
   const releaseSound = useCallback(() => {
     clearSoundStartTimer();
+    nativeTtsHandler.current = null;
     const previousSpeech = utterance.current;
     utterance.current = null;
     activeSoundWord.current = '';
@@ -111,6 +144,9 @@ export default function App() {
       previousSpeech.onboundary = null;
       previousSpeech.onend = null;
       previousSpeech.onerror = null;
+    }
+    if (isAndroidNativeTtsAvailable()) {
+      void nativeTtsStop();
     }
     const synth = typeof window !== 'undefined' ? window.speechSynthesis : undefined;
     if (synth && (previousSpeech || synth.speaking || synth.pending)) {
@@ -170,10 +206,6 @@ export default function App() {
 
   const speakInBrowser = useCallback(
     (text: string, id: number, allowRecovery = false, retried = false) => {
-      if (!('speechSynthesis' in window)) {
-        failSound('当前浏览器不支持语音朗读，请更换新版 Safari / Chrome。');
-        return;
-      }
       let started = false;
       let settled = false;
       const isCurrent = () => id === playback.current && !settled;
@@ -195,6 +227,64 @@ export default function App() {
         }
       };
 
+      const began = () => {
+        if (!isCurrent()) return;
+        started = true;
+        speechActivated.current = true;
+        clearSoundStartTimer();
+        setSpeaking(true);
+        setSoundPhase('playing');
+        setSoundMessage('正在朗读…');
+      };
+
+      const gp = gamepadRef.current;
+      const ps5 =
+        gp.connected &&
+        (/dualsense|054c.*(?:0ce6|0df2)|(?:0ce6|0df2).*054c/i.test(gp.controllerName) || !!gp.directMode);
+
+      if (isAndroidNativeTtsAvailable()) {
+        const utteranceId = String(id);
+        nativeTtsHandler.current = (event) => {
+          if (event.utteranceId !== utteranceId || !isCurrent()) return;
+          if (event.phase === 'start') {
+            began();
+          } else if (event.phase === 'done') {
+            settled = true;
+            nativeTtsHandler.current = null;
+            clearSoundStartTimer();
+            setSpeaking(false);
+            activeSoundWord.current = '';
+            setSoundPhase('finished');
+            setSoundMessage('本次朗读已结束。');
+          } else if (event.phase === 'error') {
+            if (event.message === 'no-engine') {
+              failed(
+                '本机未启用系统语音引擎，请在手机「设置 → 无障碍 / 更多设置 → 文字转语音」开启后重试。',
+                false,
+              );
+            } else {
+              failed('英语朗读失败，请检查手机媒体音量与系统文字转语音设置。', !started);
+            }
+          }
+        };
+
+        clearSoundStartTimer();
+        soundStartTimer.current = setTimeout(() => {
+          if (id !== playback.current) return;
+          failed('发音没有启动，请检查手机媒体音量与系统文字转语音（TTS）设置后重试。');
+        }, 5000);
+
+        void nativeTtsSpeak(text, utteranceId, ps5 ? 0.9 : 1, ps5 ? 1.08 : 1).catch(() => {
+          failed('无法启动手机系统语音朗读，请检查系统文字转语音设置。', false);
+        });
+        return;
+      }
+
+      if (!('speechSynthesis' in window)) {
+        failSound('当前内置浏览器不支持语音朗读，请改用新版 Chrome / Edge / Safari 浏览器打开。');
+        return;
+      }
+
       try {
         const synth = window.speechSynthesis;
         if (id !== playback.current) return;
@@ -208,10 +298,6 @@ export default function App() {
         const ios =
           /iPad|iPhone|iPod/.test(navigator.userAgent) ||
           (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-        const gp = gamepadRef.current;
-        const ps5 =
-          gp.connected &&
-          (/dualsense|054c.*(?:0ce6|0df2)|(?:0ce6|0df2).*054c/i.test(gp.controllerName) || !!gp.directMode);
         if (ps5) {
           speech.rate = 0.9;
           speech.pitch = 1.08;
@@ -242,15 +328,6 @@ export default function App() {
           }
         }
 
-        const began = () => {
-          if (!isCurrent()) return;
-          started = true;
-          speechActivated.current = true;
-          clearSoundStartTimer();
-          setSpeaking(true);
-          setSoundPhase('playing');
-          setSoundMessage('正在朗读…');
-        };
         speech.onstart = began;
         speech.onboundary = began;
         speech.onend = () => {
@@ -294,10 +371,11 @@ export default function App() {
 
   const speak = useCallback(
     (targetCard: Card, fromGesture = false) => {
-      const synth = window.speechSynthesis;
+      const synth = typeof window !== 'undefined' ? window.speechSynthesis : undefined;
       if (
         activeSoundWord.current === targetCard.en &&
         (soundStartTimer.current !== null ||
+          (isAndroidNativeTtsAvailable() && speaking) ||
           (utterance.current && (synth?.speaking || synth?.pending)))
       ) {
         if (synth?.paused) synth.resume();
@@ -310,7 +388,7 @@ export default function App() {
       setSoundMessage('正在准备发音…');
       speakInBrowser(targetCard.en, id, fromGesture || speechActivated.current);
     },
-    [speakInBrowser, stopSound],
+    [speakInBrowser, speaking, stopSound],
   );
 
   const gamepad = useStudyGamepad(ready && view === 'study' && !!card && !busy && !settingsOpen, (action) => {
