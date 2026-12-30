@@ -5,6 +5,7 @@
 
 - **Live App (Global / Cloudflare Pages):** https://wordflow-open.pages.dev
 - **Live App (Mainland China Friendly / Tencent EdgeOne Pages / 中国大陆直连入口):** https://wordflow-open.edgeone.dev
+- **Offline Downloads (Single-File HTML & Android APK / 离线单文件 HTML 与安卓 APK 下载):** https://github.com/yliu0989-ship-it/wordflow-open/releases/latest
 - **License:** MIT
 
 ---
