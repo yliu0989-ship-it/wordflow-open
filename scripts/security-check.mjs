@@ -8,7 +8,7 @@
 const rawOrigins =
   process.env.TARGET_ORIGINS ||
   process.env.TARGET_ORIGIN ||
-  'https://wordflow-open.pages.dev,https://wordflow-open-dpt4nwe1z2cc.edgeone.dev';
+  'https://wordflow-open.pages.dev,https://wordflow-open.edgeone.dev';
 
 const TARGET_ORIGINS = rawOrigins
   .split(',')

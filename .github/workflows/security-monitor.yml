@@ -28,7 +28,7 @@ jobs:
 
       - name: Run live site & repository security checks
         env:
-          TARGET_ORIGINS: https://wordflow-open.pages.dev,https://wordflow-open-dpt4nwe1z2cc.edgeone.dev
+          TARGET_ORIGINS: https://wordflow-open.pages.dev,https://wordflow-open.edgeone.dev
           EXPECTED_OWNER: yliu0989-ship-it
           EXPECTED_REPO: wordflow-open
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
