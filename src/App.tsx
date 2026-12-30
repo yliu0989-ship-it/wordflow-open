@@ -41,6 +41,8 @@ import {
 } from './lib/byok';
 import { useStudyGamepad } from './hooks/useStudyGamepad';
 import { useColorScheme } from './hooks/useColorScheme';
+import { Capacitor } from '@capacitor/core';
+import { App as CapacitorApp } from '@capacitor/app';
 import { SettingsDialog } from './components/SettingsDialog';
 import { GamepadPanel } from './components/GamepadPanel';
 
@@ -343,16 +345,21 @@ export default function App() {
 
     void (async () => {
       try {
-        const stored = await readOffline<Deck[]>();
-        const legacyRaw = localStorage.getItem(STORAGE_KEY);
-        const legacy = legacyRaw ? (JSON.parse(legacyRaw) as unknown) : null;
+        const stored = await readOffline<Deck[]>().catch(() => null);
+        let legacy: unknown = null;
+        try {
+          const legacyRaw = localStorage.getItem(STORAGE_KEY);
+          legacy = legacyRaw ? (JSON.parse(legacyRaw) as unknown) : null;
+        } catch {
+          legacy = null;
+        }
         const candidate = stored || legacy;
         const next =
           Array.isArray(candidate) && candidate.length > 0 && candidate.every(isValidDeck)
             ? candidate
             : [createDemoDeck()];
         if (active) setDecks(next);
-        if (!stored) await writeOffline(next);
+        if (!stored) void writeOffline(next).catch(() => {});
       } catch {
         if (active) setDecks([createDemoDeck()]);
       } finally {
@@ -369,14 +376,42 @@ export default function App() {
   }, [releaseSound]);
 
   useEffect(() => {
+    if (!Capacitor.isNativePlatform()) return;
+    let removed = false;
+    let handle: { remove: () => Promise<void> } | null = null;
+    void CapacitorApp.addListener('backButton', () => {
+      if (settingsOpen) {
+        setSettingsOpen(false);
+        return;
+      }
+      if (view !== 'library') {
+        if (!busy && !generating.current) setView('library');
+        return;
+      }
+      void CapacitorApp.minimizeApp();
+    }).then((listener) => {
+      if (removed) void listener.remove();
+      else handle = listener;
+    });
+    return () => {
+      removed = true;
+      void handle?.remove();
+    };
+  }, [busy, settingsOpen, view]);
+
+  useEffect(() => {
     if (!ready) return;
     const save = () => {
-      void writeOffline(decks).catch(() => setNotice('无法写入离线数据库，建议点击右上角导出 JSON 备份。'));
+      let localSaved = false;
       try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(decks));
+        localSaved = true;
       } catch {
         // Ignore quota fallback error when IndexedDB succeeds.
       }
+      void writeOffline(decks).catch(() => {
+        if (!localSaved) setNotice('无法写入离线存储，建议点击右上角导出 JSON 备份。');
+      });
     };
     const timer = setTimeout(save, 0);
     window.addEventListener('pagehide', save);
