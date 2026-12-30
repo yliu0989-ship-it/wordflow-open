@@ -7,9 +7,9 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: 'Release tag name (e.g. v1.0.4)'
+        description: 'Release tag name (e.g. v1.0.5)'
         required: false
-        default: 'v1.0.4'
+        default: 'v1.0.5'
 
 permissions:
   contents: write
@@ -242,7 +242,7 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_REPO: ${{ github.repository }}
           TARGET_SHA: ${{ github.sha }}
-          TAG_NAME: ${{ github.ref_type == 'tag' && github.ref_name || inputs.tag || 'v1.0.4' }}
+          TAG_NAME: ${{ github.ref_type == 'tag' && github.ref_name || inputs.tag || 'v1.0.5' }}
         run: |
           python3 - <<'PY'
           from pathlib import Path

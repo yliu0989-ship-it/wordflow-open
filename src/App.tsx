@@ -95,6 +95,7 @@ export default function App() {
   const soundStartTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const activeSoundWord = useRef('');
   const speechActivated = useRef(false);
+  const speakingRef = useRef(false);
   const nativeTtsHandler = useRef<((event: NativeTtsEvent) => void) | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
   const backupFileInput = useRef<HTMLInputElement>(null);
@@ -135,6 +136,7 @@ export default function App() {
 
   const releaseSound = useCallback(() => {
     clearSoundStartTimer();
+    speakingRef.current = false;
     nativeTtsHandler.current = null;
     const previousSpeech = utterance.current;
     utterance.current = null;
@@ -230,6 +232,7 @@ export default function App() {
       const began = () => {
         if (!isCurrent()) return;
         started = true;
+        speakingRef.current = true;
         speechActivated.current = true;
         clearSoundStartTimer();
         setSpeaking(true);
@@ -250,6 +253,7 @@ export default function App() {
             began();
           } else if (event.phase === 'done') {
             settled = true;
+            speakingRef.current = false;
             nativeTtsHandler.current = null;
             clearSoundStartTimer();
             setSpeaking(false);
@@ -337,6 +341,7 @@ export default function App() {
             return;
           }
           settled = true;
+          speakingRef.current = false;
           clearSoundStartTimer();
           setSpeaking(false);
           utterance.current = null;
@@ -375,7 +380,7 @@ export default function App() {
       if (
         activeSoundWord.current === targetCard.en &&
         (soundStartTimer.current !== null ||
-          (isAndroidNativeTtsAvailable() && speaking) ||
+          (isAndroidNativeTtsAvailable() && speakingRef.current) ||
           (utterance.current && (synth?.speaking || synth?.pending)))
       ) {
         if (synth?.paused) synth.resume();
@@ -388,7 +393,7 @@ export default function App() {
       setSoundMessage('正在准备发音…');
       speakInBrowser(targetCard.en, id, fromGesture || speechActivated.current);
     },
-    [speakInBrowser, speaking, stopSound],
+    [speakInBrowser, stopSound],
   );
 
   const gamepad = useStudyGamepad(ready && view === 'study' && !!card && !busy && !settingsOpen, (action) => {
