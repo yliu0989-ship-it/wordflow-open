@@ -643,8 +643,8 @@ export default function App() {
     generating.current = true;
     let updated = [...draft];
     try {
-      for (let i = 0; i < uniqueWords.length; i += 30) {
-        const batch = uniqueWords.slice(i, i + 30);
+      for (let i = 0; i < uniqueWords.length; i += 100) {
+        const batch = uniqueWords.slice(i, i + 100);
         setBusy(`AI 正在补全 ${i + 1}–${i + batch.length} / ${uniqueWords.length} 条释义…`);
         const meanings = await generateMeaningsByok(byok, batch);
         const map = new Map(batch.map((w, idx) => [w.toLowerCase(), meanings[idx]]));
@@ -1246,7 +1246,7 @@ export default function App() {
                           ? `已就绪：使用你自己的 ${byok.model}（直连服务商，不经过第三方后端）`
                           : '尚未配置 AI API Key（不影响手动填词、免费英英查词和离线学习）'}
                       </strong>
-                      <p>AI 仅补全空白条目，每批最多 30 个词，绝不自动重试扣费。</p>
+                      <p>AI 仅补全空白条目，每批最多 100 个词，绝不自动重试扣费。</p>
                     </div>
                     <button type="button" className="text-button" onClick={() => setSettingsOpen(true)}>
                       {aiReady ? '修改配置' : '配置 API'}

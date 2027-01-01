@@ -255,7 +255,7 @@ async function callByokCompletion(
       { role: 'user', content: JSON.stringify(words) },
     ],
     temperature: 0.2,
-    max_tokens: 2400,
+    max_tokens: 6000,
   };
   if (config.preset === 'openai' || config.preset === 'deepseek' || config.preset === 'groq') {
     body.response_format = { type: 'json_object' };
@@ -315,7 +315,7 @@ async function callByokCompletion(
 }
 
 export async function generateMeaningsByok(config: ByokConfig, words: string[]): Promise<string[]> {
-  return callByokCompletion(config, words, 45000);
+  return callByokCompletion(config, words, 120000);
 }
 
 export async function testByokConnection(config: ByokConfig): Promise<string> {
