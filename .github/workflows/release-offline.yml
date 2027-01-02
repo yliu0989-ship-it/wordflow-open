@@ -10,12 +10,26 @@ on:
         description: 'Release tag name (e.g. v1.0.6)'
         required: false
         default: 'v1.0.6'
+      platform:
+        description: 'Target platform(s) to build'
+        required: false
+        default: 'all'
+        type: choice
+        options:
+          - all
+          - linux-arm64
+          - linux-x86_64
+          - linux
+          - android
+          - windows
+          - macos
 
 permissions:
   contents: write
 
 jobs:
   build-android-and-html:
+    if: github.event_name != 'workflow_dispatch' || inputs.platform == 'all' || inputs.platform == 'android'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -73,6 +87,7 @@ jobs:
           path: release-assets/
 
   build-windows-exe:
+    if: github.event_name != 'workflow_dispatch' || inputs.platform == 'all' || inputs.platform == 'windows'
     runs-on: windows-latest
     timeout-minutes: 25
     steps:
@@ -114,6 +129,7 @@ jobs:
           path: release-assets/
 
   build-macos-dmg:
+    if: github.event_name != 'workflow_dispatch' || inputs.platform == 'all' || inputs.platform == 'macos'
     runs-on: macos-latest
     timeout-minutes: 25
     steps:
@@ -159,6 +175,7 @@ jobs:
           path: release-assets/
 
   build-linux-packages:
+    if: github.event_name != 'workflow_dispatch' || inputs.platform == 'all' || inputs.platform == 'linux' || inputs.platform == 'linux-x86_64'
     runs-on: ubuntu-22.04
     timeout-minutes: 25
     steps:
@@ -223,8 +240,80 @@ jobs:
           name: assets-linux
           path: release-assets/
 
+  build-linux-arm64-packages:
+    if: github.event_name != 'workflow_dispatch' || inputs.platform == 'all' || inputs.platform == 'linux' || inputs.platform == 'linux-arm64'
+    runs-on: ubuntu-22.04-arm
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Setup Rust stable
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Install Linux ARM64 Tauri & packaging dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            libwebkit2gtk-4.1-dev \
+            build-essential \
+            curl \
+            wget \
+            file \
+            libxdo-dev \
+            libssl-dev \
+            libayatana-appindicator3-dev \
+            librsvg2-dev \
+            patchelf \
+            rpm \
+            xdg-utils \
+            squashfs-tools
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build Tauri v2 Linux ARM64 packages (deb, rpm, AppImage)
+        env:
+          TAURI_ENV_PLATFORM: linux
+          NO_STRIP: true
+          APPIMAGE_EXTRACT_AND_RUN: 1
+        run: npx --yes @tauri-apps/cli@2 build --bundles deb,rpm,appimage
+
+      - name: Collect & verify Linux ARM64 artifacts
+        run: |
+          mkdir -p release-assets
+          DEB_PATH=$(find src-tauri/target/release/bundle/deb -maxdepth 1 -name '*.deb' | head -n 1)
+          RPM_PATH=$(find src-tauri/target/release/bundle/rpm -maxdepth 1 -name '*.rpm' | head -n 1)
+          APPIMAGE_PATH=$(find src-tauri/target/release/bundle/appimage -maxdepth 1 -name '*.AppImage' | head -n 1)
+          if [ -z "$DEB_PATH" ] || [ -z "$RPM_PATH" ] || [ -z "$APPIMAGE_PATH" ]; then
+            echo "ERROR: Missing one or more Linux ARM64 packages!"
+            ls -laR src-tauri/target/release/bundle/ || true
+            exit 1
+          fi
+          cp "$DEB_PATH" release-assets/wordflow-open-linux-arm64.deb
+          cp "$RPM_PATH" release-assets/wordflow-open-linux-aarch64.rpm
+          cp "$APPIMAGE_PATH" release-assets/wordflow-open-linux-aarch64.AppImage
+          chmod +x release-assets/wordflow-open-linux-aarch64.AppImage
+          echo "DEB arch: $(dpkg-deb --field release-assets/wordflow-open-linux-arm64.deb Architecture)"
+          echo "RPM arch: $(rpm -qp --qf '%{ARCH}\n' release-assets/wordflow-open-linux-aarch64.rpm)"
+          file release-assets/wordflow-open-linux-aarch64.AppImage
+          ls -lh release-assets/
+
+      - name: Upload Linux ARM64 artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: assets-linux-arm64
+          path: release-assets/
+
   publish-release:
-    needs: [build-android-and-html, build-windows-exe, build-macos-dmg, build-linux-packages]
+    needs: [build-android-and-html, build-windows-exe, build-macos-dmg, build-linux-packages, build-linux-arm64-packages]
+    if: always() && contains(needs.*.result, 'success') && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled')
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -249,9 +338,16 @@ jobs:
           notes = """## 词间 Open · 全平台离线版安装包（无需域名 / 断网可用 / 无需源码编译）
 
           - **`wordflow-open-android.apk`（Android 安卓离线版，约 4.2 MB）**：内置完整离线前端资源，并已接入 **Android 原生系统语音引擎（`TextToSpeech`）**，离线点击「听发音」与自动发音均直接调用手机系统语音朗读。
-          - **`wordflow-open-linux-amd64.deb`（Debian / Ubuntu / Mint / Pop!_OS 系）**：`sudo apt install ./wordflow-open-linux-amd64.deb` 直接安装。
-          - **`wordflow-open-linux-x86_64.rpm`（Fedora / RHEL / Rocky / openSUSE 系）**：`sudo dnf install ./wordflow-open-linux-x86_64.rpm`（openSUSE 用 `sudo zypper install`）直接安装。
-          - **`wordflow-open-linux-x86_64.AppImage`（Arch / Manjaro / 全发行版通用便携版）**：免安装、零编译，`chmod +x wordflow-open-linux-x86_64.AppImage && ./wordflow-open-linux-x86_64.AppImage` 直接运行。
+          - **Linux 三系安装包（完整支持 x86_64 与 ARM64 / aarch64）**：
+            - **Debian / Ubuntu / Mint / Pop!_OS / Raspberry Pi OS 系（`.deb`）**：
+              - x86_64：`wordflow-open-linux-amd64.deb` — `sudo apt install ./wordflow-open-linux-amd64.deb`
+              - ARM64：`wordflow-open-linux-arm64.deb` — `sudo apt install ./wordflow-open-linux-arm64.deb`
+            - **Fedora / RHEL / Rocky / openSUSE 系（`.rpm`）**：
+              - x86_64：`wordflow-open-linux-x86_64.rpm` — `sudo dnf install ./wordflow-open-linux-x86_64.rpm`（openSUSE 用 `sudo zypper install`）
+              - ARM64：`wordflow-open-linux-aarch64.rpm` — `sudo dnf install ./wordflow-open-linux-aarch64.rpm`（openSUSE 用 `sudo zypper install`）
+            - **Arch / Manjaro / 全发行版通用便携版（`.AppImage`）**：
+              - x86_64：`wordflow-open-linux-x86_64.AppImage` — `chmod +x wordflow-open-linux-x86_64.AppImage && ./wordflow-open-linux-x86_64.AppImage`
+              - ARM64：`wordflow-open-linux-aarch64.AppImage` — `chmod +x wordflow-open-linux-aarch64.AppImage && ./wordflow-open-linux-aarch64.AppImage`
           - **`wordflow-open-macos-universal.dmg`（macOS 通用安装包，支持 Apple Silicon M1–M4 与 Intel 芯片）**：双击打开镜像，把 `WordFlow Open` 拖入「应用程序」即可离线使用。首次打开如提示「无法验证开发者」，点 **Done** 后去 **系统设置 → 隐私与安全性 → 仍要打开**（或终端执行 `xattr -cr "/Applications/WordFlow Open.app"`）。
           - **`wordflow-open-windows-portable.exe`（Windows 绿色便携版，约 3.1 MB）**：免安装、双击直接打开桌面窗口运行（基于 Windows 10/11 自带 WebView2）。首次运行如遇 SmartScreen 提示，点「更多信息 → 仍要运行」即可。
           - **`wordflow-open-windows-setup.exe`（Windows 标准安装版，约 1.2 MB）**：自动创建桌面与开始菜单快捷方式及卸载程序。
@@ -262,9 +358,16 @@ jobs:
           ## WordFlow Open · Offline Distribution (No Domain / No Source Build Required)
 
           - **`wordflow-open-android.apk` (Android, ~4.2 MB):** Standalone offline Android APK via Capacitor with **native Android `TextToSpeech` pronunciation** built in.
-          - **`wordflow-open-linux-amd64.deb` (Debian / Ubuntu / Mint):** Install directly with `sudo apt install ./wordflow-open-linux-amd64.deb`.
-          - **`wordflow-open-linux-x86_64.rpm` (Fedora / RHEL / openSUSE):** Install directly with `sudo dnf install ./wordflow-open-linux-x86_64.rpm` (or `sudo zypper install` on openSUSE).
-          - **`wordflow-open-linux-x86_64.AppImage` (Arch / Manjaro / Universal Linux):** Portable, no install needed — run `chmod +x wordflow-open-linux-x86_64.AppImage && ./wordflow-open-linux-x86_64.AppImage`.
+          - **Linux (`.deb` / `.rpm` / `.AppImage` — both x86_64 & ARM64 / aarch64):**
+            - **Debian / Ubuntu / Mint / Raspberry Pi OS (`.deb`):**
+              - x86_64: `sudo apt install ./wordflow-open-linux-amd64.deb`
+              - ARM64: `sudo apt install ./wordflow-open-linux-arm64.deb`
+            - **Fedora / RHEL / Rocky / openSUSE (`.rpm`):**
+              - x86_64: `sudo dnf install ./wordflow-open-linux-x86_64.rpm` (or `sudo zypper install` on openSUSE)
+              - ARM64: `sudo dnf install ./wordflow-open-linux-aarch64.rpm` (or `sudo zypper install` on openSUSE)
+            - **Arch / Manjaro / Universal Linux (`.AppImage`):**
+              - x86_64: `chmod +x wordflow-open-linux-x86_64.AppImage && ./wordflow-open-linux-x86_64.AppImage`
+              - ARM64: `chmod +x wordflow-open-linux-aarch64.AppImage && ./wordflow-open-linux-aarch64.AppImage`
           - **`wordflow-open-macos-universal.dmg` (macOS Universal — Apple Silicon & Intel):** Drag `WordFlow Open` into Applications. If Gatekeeper blocks first launch, click **Done** → **System Settings → Privacy & Security → Open Anyway**, or run `xattr -cr "/Applications/WordFlow Open.app"` once in Terminal.
           - **`wordflow-open-windows-portable.exe` (Windows Portable, ~3.1 MB):** Standalone Tauri v2 desktop executable using Windows WebView2 — double-click to run offline without installation.
           - **`wordflow-open-windows-setup.exe` (Windows Installer, ~1.2 MB):** Standard NSIS installer with desktop shortcut.
@@ -276,6 +379,7 @@ jobs:
 
           if gh release view "$TAG_NAME" -R "$GH_REPO" >/dev/null 2>&1; then
             gh release upload "$TAG_NAME" all-assets/* --clobber -R "$GH_REPO"
+            gh release edit "$TAG_NAME" -R "$GH_REPO" --notes-file release-notes.md
           else
             gh release create "$TAG_NAME" \
               all-assets/* \

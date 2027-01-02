@@ -72,11 +72,17 @@ If Windows Defender SmartScreen prompts **Windows protected your PC**, click **M
   2. **Permanent fix / 一劳永逸（推荐）：** Press `Win + R`, run `mmsys.cpl` → under the **Playback** tab, right-click `Wireless Controller` / `DualSense Wireless Controller` → click **Disable** (optionally disable it under **Recording** too).  
      按 `Win + R` 运行 `mmsys.cpl` → 在 **播放（Playback）** 标签页右键 `Wireless Controller` / `DualSense Wireless Controller` → 点击 **禁用（Disable）**（不需要手柄麦克风时也可在「录制」里一并禁用）。
 
-### Linux (`.deb` / `.rpm` / `.AppImage` — No Source Build Needed / 三系免源码安装)
+### Linux (`.deb` / `.rpm` / `.AppImage` — x86_64 & ARM64 / 三系双架构免源码安装)
 
-- **Debian / Ubuntu / Mint / Pop!_OS (`.deb`):** `sudo apt install ./wordflow-open-linux-amd64.deb`
-- **Fedora / RHEL / Rocky / openSUSE (`.rpm`):** `sudo dnf install ./wordflow-open-linux-x86_64.rpm` (or `sudo zypper install` on openSUSE)
-- **Arch / Manjaro / All Distros (`.AppImage`):** `chmod +x wordflow-open-linux-x86_64.AppImage && ./wordflow-open-linux-x86_64.AppImage`
+- **Debian / Ubuntu / Mint / Pop!_OS / Raspberry Pi OS (`.deb`):**
+  - x86_64: `sudo apt install ./wordflow-open-linux-amd64.deb`
+  - ARM64: `sudo apt install ./wordflow-open-linux-arm64.deb`
+- **Fedora / RHEL / Rocky / openSUSE (`.rpm`):**
+  - x86_64: `sudo dnf install ./wordflow-open-linux-x86_64.rpm` (or `sudo zypper install` on openSUSE)
+  - ARM64: `sudo dnf install ./wordflow-open-linux-aarch64.rpm` (or `sudo zypper install` on openSUSE)
+- **Arch / Manjaro / All Distros (`.AppImage`):**
+  - x86_64: `chmod +x wordflow-open-linux-x86_64.AppImage && ./wordflow-open-linux-x86_64.AppImage`
+  - ARM64: `chmod +x wordflow-open-linux-aarch64.AppImage && ./wordflow-open-linux-aarch64.AppImage`
 
 ---
 
