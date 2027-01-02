@@ -64,6 +64,14 @@ Open the `.dmg` and drag **WordFlow Open** into **Applications**. If macOS shows
 If Windows Defender SmartScreen prompts **Windows protected your PC**, click **More info → Run anyway**.  
 如遇 Windows SmartScreen 蓝屏提示「Windows 已保护你的电脑」，点击 **更多信息 → 仍要运行** 即可。
 
+- **No sound after plugging in a PS5 DualSense controller via USB / USB 连接 PS5 手柄后发不了声：**  
+  Windows automatically switches the default audio output to the controller's built-in USB audio device (`Wireless Controller` / `DualSense Wireless Controller`), which routes stereo sound to the controller's 3.5mm jack.  
+  Windows 会自动把默认音频输出切换到手柄自带的 USB 声卡（`Wireless Controller` / `DualSense Wireless Controller`），导致声音被路由到手柄的 3.5mm 耳机孔而静音。
+  1. **Quick fix / 临时解决：** Click the **speaker icon** on the Windows taskbar → switch the output device back to your PC speakers or headphones, then restart the WordFlow `.exe` if it is still silent.  
+     点击任务栏右下角 **小喇叭图标** → 将输出设备切回电脑扬声器或耳机；若仍无声，重启一次 WordFlow `.exe`。
+  2. **Permanent fix / 一劳永逸（推荐）：** Press `Win + R`, run `mmsys.cpl` → under the **Playback** tab, right-click `Wireless Controller` / `DualSense Wireless Controller` → click **Disable** (optionally disable it under **Recording** too).  
+     按 `Win + R` 运行 `mmsys.cpl` → 在 **播放（Playback）** 标签页右键 `Wireless Controller` / `DualSense Wireless Controller` → 点击 **禁用（Disable）**（不需要手柄麦克风时也可在「录制」里一并禁用）。
+
 ### Linux (`.deb` / `.rpm` / `.AppImage` — No Source Build Needed / 三系免源码安装)
 
 - **Debian / Ubuntu / Mint / Pop!_OS (`.deb`):** `sudo apt install ./wordflow-open-linux-amd64.deb`
